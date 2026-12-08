@@ -23,7 +23,14 @@ jobs:
           done
           docker compose logs browser; exit 1
       - name: End-to-end test (speaks MCP like Claude)
-        run: BASE=http://localhost:8080 TEST_URL=http://testsite:8765/ bash test/e2e.sh
+        run: |
+          set -o pipefail
+          BASE=http://localhost:8080 TEST_URL=http://testsite:8765/ bash test/e2e.sh 2>&1 | tee e2e.log
+      - name: Report failures as annotations
+        if: failure()
+        run: |
+          grep -E '^(FAIL|----)' e2e.log | while read -r l; do echo "::error title=e2e::$l"; done
+          docker compose logs --tail 40 browser | tail -40 | while read -r l; do echo "::warning title=browser log::${l:0:300}"; done
       - name: Logs on failure
         if: failure()
         run: docker compose logs browser
