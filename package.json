@@ -1,0 +1,15 @@
+{
+  "name": "claude-browser",
+  "version": "2.0.0",
+  "private": true,
+  "description": "A cloud Chrome that Claude uses through a custom connector, with a phone app to watch and control it",
+  "scripts": {
+    "gate": "node gate/gate.mjs",
+    "test": "bash test/e2e.sh"
+  },
+  "dependencies": {
+    "@playwright/mcp": "0.0.86",
+    "chrome-devtools-mcp": "1.15.0",
+    "supergateway": "4.4.0"
+  }
+}

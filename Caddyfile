@@ -1,0 +1,60 @@
+# Caddy: the only service facing the internet. It gets a free HTTPS certificate
+# automatically and serves everything on port 443 (Claude only connects to 443).
+{$DOMAIN} {
+	# Claude's main connector endpoint. The gate checks the bearer token.
+	# No compression here: it can hold back streamed replies.
+	@mcp path /mcp /mcp/* /sse /sse/* /messages
+	handle @mcp {
+		reverse_proxy browser:8080 {
+			flush_interval -1
+		}
+	}
+	# Optional second connector: Chrome DevTools tools (only if ENABLE_DEVTOOLS=1).
+	handle /devtools* {
+		reverse_proxy browser:8080 {
+			flush_interval -1
+		}
+	}
+	# Sync API for the phone browser app and other browser versions (its own HUB_TOKEN).
+	handle /hub/* {
+		reverse_proxy browser:8080
+	}
+	handle /healthz {
+		reverse_proxy browser:8080
+	}
+
+	# Owner controls for the phone app: your password is checked here, then Caddy
+	# adds the server token itself. Your phone never holds Claude's key.
+	handle_path /api/* {
+		basic_auth {
+			{$VIEW_USER} {$VIEW_PASSWORD_HASH}
+		}
+		rewrite * /admin{uri}
+		reverse_proxy browser:8080 {
+			header_up Authorization "Bearer {$MCP_TOKEN}"
+		}
+	}
+
+	# Your live view of the browser (noVNC), password protected.
+	handle_path /view/* {
+		basic_auth {
+			{$VIEW_USER} {$VIEW_PASSWORD_HASH}
+		}
+		reverse_proxy browser:6080
+	}
+
+	# The phone app (installable web app), password protected.
+	handle {
+		basic_auth {
+			{$VIEW_USER} {$VIEW_PASSWORD_HASH}
+		}
+		encode gzip
+		header {
+			X-Content-Type-Options nosniff
+			X-Frame-Options SAMEORIGIN
+			Referrer-Policy no-referrer
+		}
+		root * /srv/app
+		file_server
+	}
+}

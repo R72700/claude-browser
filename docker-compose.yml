@@ -1,0 +1,41 @@
+services:
+  browser:
+    build: .
+    restart: unless-stopped
+    environment:
+      MCP_TOKEN: ${MCP_TOKEN}
+      HUB_TOKEN: ${HUB_TOKEN:-}
+      SCREEN_SIZE: ${SCREEN_SIZE:-1280x900x24}
+      ENABLE_DEVTOOLS: ${ENABLE_DEVTOOLS:-0}
+      DENY_TOOLS: ${DENY_TOOLS:-}
+      TZ: ${TZ:-America/Toronto}
+    volumes:
+      - browser-data:/data
+    shm_size: "1gb"          # Chrome needs more shared memory than Docker's 64 MB default
+    mem_limit: ${BROWSER_MEM_LIMIT:-1800m}
+    # no ports published: only Caddy can reach it
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      browser:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+      VIEW_USER: ${VIEW_USER}
+      VIEW_PASSWORD_HASH: ${VIEW_PASSWORD_HASH}
+      MCP_TOKEN: ${MCP_TOKEN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./app:/srv/app:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  browser-data:
+  caddy-data:
+  caddy-config:

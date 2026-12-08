@@ -1,0 +1,29 @@
+name: Build and test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MCP_TOKEN: ci-token-0123456789abcdef0123456789abcdef
+      HUB_TOKEN: ci-hub-0123456789abcdef0123456789abcdef0
+      DOMAIN: localhost
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the browser container
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build browser testsite
+      - name: Wait until healthy
+        run: |
+          for i in $(seq 1 60); do
+            s=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q browser)" 2>/dev/null || true)
+            [ "$s" = healthy ] && exit 0; sleep 5
+          done
+          docker compose logs browser; exit 1
+      - name: End-to-end test (speaks MCP like Claude)
+        run: BASE=http://localhost:8080 TEST_URL=http://testsite:8765/ bash test/e2e.sh
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs browser

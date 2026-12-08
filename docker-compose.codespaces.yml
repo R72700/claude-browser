@@ -1,0 +1,35 @@
+# Codespaces version: no domain or HTTPS setup needed, GitHub provides both.
+# 8080 = Claude's connector (made public, protected by MCP_TOKEN)
+# 8081 = your app, live view and owner controls (private: only you, signed in to GitHub)
+services:
+  browser:
+    build: .
+    restart: unless-stopped
+    environment:
+      MCP_TOKEN: ${MCP_TOKEN}
+      HUB_TOKEN: ${HUB_TOKEN:-}
+      ENABLE_DEVTOOLS: ${ENABLE_DEVTOOLS:-0}
+      DENY_TOOLS: ${DENY_TOOLS:-}
+      TZ: ${TZ:-America/Toronto}
+    volumes:
+      - browser-data:/data
+    shm_size: "1gb"
+    ports:
+      - "8080:8080"
+
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      browser:
+        condition: service_healthy
+    environment:
+      MCP_TOKEN: ${MCP_TOKEN}
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./Caddyfile.codespaces:/etc/caddy/Caddyfile:ro
+      - ./app:/srv/app:ro
+
+volumes:
+  browser-data:

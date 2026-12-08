@@ -1,0 +1,10 @@
+# Used by GitHub Actions to test the real Docker image end to end.
+services:
+  browser:
+    ports: ["8080:8080"]
+    environment:
+      ENABLE_DEVTOOLS: "1"
+  testsite:
+    image: python:3.12-alpine
+    command: python -m http.server 8765 --directory /site
+    volumes: ["./test/site:/site:ro"]

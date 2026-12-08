@@ -1,0 +1,19 @@
+# Codespaces: plain HTTP inside the codespace; GitHub adds HTTPS and your GitHub login in front.
+{
+	auto_https off
+}
+:8081 {
+	handle_path /api/* {
+		rewrite * /admin{uri}
+		reverse_proxy browser:8080 {
+			header_up Authorization "Bearer {$MCP_TOKEN}"
+		}
+	}
+	handle_path /view/* {
+		reverse_proxy browser:6080
+	}
+	handle {
+		root * /srv/app
+		file_server
+	}
+}

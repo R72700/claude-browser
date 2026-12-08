@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f1e1d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Claude Browser</title>
+<style>
+  :root { color-scheme: light dark; --bg:#faf9f5; --card:#fff; --ink:#1f1e1d; --muted:#6b6a66; --line:#e3e1da; --accent:#c96442; --ok:#3a8f5c; --bad:#c0392b; --warn:#b7791f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1f1e1d; --card:#292826; --ink:#f0eee6; --muted:#a8a69e; --line:#3a3936; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px calc(40px + env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .grow { flex:1; min-width:0; }
+  .pills { display:flex; flex-wrap:wrap; gap:6px; }
+  .pill { display:inline-flex; align-items:center; gap:6px; font-size:13px; padding:4px 10px; border-radius:999px; border:1px solid var(--line); }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); }
+  .ok .dot { background:var(--ok); } .bad .dot { background:var(--bad); } .off .dot { background:var(--line); }
+  button, a.btn { font: inherit; font-weight:600; border:1px solid var(--line); background:transparent; color:var(--ink); border-radius:10px; padding:11px 14px; text-decoration:none; text-align:center; cursor:pointer; min-height:44px; }
+  button:active, a.btn:active { transform: translateY(1px); }
+  .primary { background:var(--accent) !important; border-color:var(--accent) !important; color:#fff !important; }
+  .danger { color:var(--bad) !important; }
+  .big { display:block; width:100%; padding:15px; font-size:17px; }
+  .pause { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  .paused .pause { background:var(--ok); border-color:var(--ok); color:#fff; }
+  .banner { display:none; background:var(--warn); color:#fff; border-radius:10px; padding:10px 12px; margin-bottom:12px; font-weight:600; }
+  .paused .banner { display:block; }
+  input { font: inherit; width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); min-height:44px; }
+  .keys { display:grid; grid-template-columns: repeat(4, 1fr); gap:6px; margin-top:8px; }
+  .keys button { padding:9px 4px; font-size:14px; }
+  .muted { color:var(--muted); font-size:13px; }
+  ul.list { list-style:none; padding:0; margin:0; max-height: 320px; overflow:auto; }
+  ul.list li { padding:8px 0; border-top:1px solid var(--line); font-size:14px; word-break: break-word; }
+  ul.list li:first-child { border-top:0; }
+  .t { color:var(--muted); font-size:12px; font-variant-numeric: tabular-nums; }
+  .tool { font-weight:600; }
+  img.shot { width:100%; border-radius:10px; border:1px solid var(--line); margin-top:10px; display:none; }
+  .toast { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:10px 16px; border-radius:10px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90vw; }
+  .toast.show { opacity:1; }
+  details summary { cursor:pointer; font-weight:600; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+</style>
+</head>
+<body>
+<main id="app">
+  <header>
+    <h1>Claude Browser</h1>
+    <span id="conn" class="pill off"><span class="dot"></span><span>…</span></span>
+  </header>
+
+  <div class="banner">Claude is paused. Its browser actions are blocked until you press Resume.</div>
+
+  <div class="card">
+    <div class="pills" id="pills"></div>
+    <div class="grid2" style="margin-top:12px">
+      <a class="btn primary" href="view/vnc.html?autoconnect=1&amp;resize=scale&amp;reconnect=1&amp;path=view/websockify">Live view</a>
+      <a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Open Claude</a>
+    </div>
+    <button id="pauseBtn" class="big pause" style="margin-top:8px">Pause Claude</button>
+  </div>
+
+  <div class="card">
+    <h2>Type into the browser</h2>
+    <p class="muted" style="margin:0 0 8px">Tap the field in the live view first, then type here. Good for passwords: the text goes straight to Chrome, never to Claude, and is not logged.</p>
+    <div class="row">
+      <input id="typeText" class="grow" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Text or password">
+      <button id="showBtn" aria-label="Show text">Show</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="sendBtn" class="primary grow">Send text</button>
+      <button id="sendEnterBtn" class="grow">Send + Enter</button>
+    </div>
+    <div class="keys">
+      <button data-key="Enter">Enter</button><button data-key="Tab">Tab</button>
+      <button data-key="Backspace">⌫</button><button data-key="Escape">Esc</button>
+      <button data-key="ArrowUp">↑</button><button data-key="ArrowDown">↓</button>
+      <button data-key="PageUp">Pg ↑</button><button data-key="PageDown">Pg ↓</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Open a website</h2>
+    <form id="openForm" class="row">
+      <input id="url" class="grow" type="url" inputmode="url" autocapitalize="off" placeholder="instagram.com">
+      <button class="primary">Go</button>
+    </form>
+    <div class="row" style="margin-top:8px">
+      <button id="shotBtn" class="grow">Quick look</button>
+      <button id="restartBtn" class="grow danger">Restart Chrome</button>
+    </div>
+    <img id="shot" class="shot" alt="Screenshot of the current tab">
+  </div>
+
+  <div class="card">
+    <h2>Open tabs</h2>
+    <ul class="list" id="tabs"><li class="muted">…</li></ul>
+  </div>
+
+  <div class="card">
+    <h2>What Claude did</h2>
+    <ul class="list" id="activity"><li class="muted">No activity yet.</li></ul>
+  </div>
+
+  <div class="card">
+    <h2>Files</h2>
+    <p class="muted" style="margin:0 0 6px">Screenshots, PDFs and downloads from the browser.</p>
+    <ul class="list" id="files"><li class="muted">No files yet.</li></ul>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>How to use it</summary>
+      <ol class="muted" style="padding-left:20px">
+        <li>In Claude, ask: “Use my browser to open instagram.com and read the latest post”.</li>
+        <li>When a site needs a login, open <b>Live view</b>, tap the field, and send your password from <b>Type into the browser</b>. Claude never sees it.</li>
+        <li>Logins are saved on the server, so next time Claude can go straight in.</li>
+        <li>Press <b>Pause Claude</b> any time to stop it instantly. <b>What Claude did</b> shows every action.</li>
+        <li>If the page looks stuck, use <b>Restart Chrome</b>. Your logins stay.</li>
+      </ol>
+    </details>
+  </div>
+</main>
+<div id="toast" class="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+let state = { paused: false };
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); }
+async function api(path, opts = {}) {
+  const r = await fetch('api/' + path, { cache: 'no-store', headers: { 'content-type': 'application/json' }, ...opts });
+  const type = r.headers.get('content-type') || '';
+  const body = type.includes('json') ? await r.json() : await r.text();
+  if (!r.ok) throw new Error((body && body.error) || body || r.status);
+  return body;
+}
+const post = (path, data) => api(path, { method: 'POST', body: JSON.stringify(data || {}) });
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const ago = (iso) => { const s = Math.round((Date.now() - new Date(iso)) / 1000); return s < 60 ? s + 's' : s < 3600 ? Math.round(s/60) + 'm' : s < 86400 ? Math.round(s/3600) + 'h' : Math.round(s/86400) + 'd'; };
+const size = (b) => b < 1024 ? b + ' B' : b < 1048576 ? (b/1024).toFixed(0) + ' KB' : (b/1048576).toFixed(1) + ' MB';
+function pill(label, st) { return `<span class="pill ${st === true ? 'ok' : st === false ? 'bad' : 'off'}"><span class="dot"></span>${esc(label)}</span>`; }
+
+const NAMES = { browser_navigate:'Opened', browser_click:'Clicked', browser_type:'Typed', browser_snapshot:'Read the page', browser_take_screenshot:'Screenshot', browser_pdf_save:'Saved PDF', browser_navigate_back:'Went back', browser_tabs:'Tabs', browser_fill_form:'Filled a form', browser_press_key:'Pressed a key', browser_wait_for:'Waited', browser_evaluate:'Ran a script', browser_mouse_click_xy:'Clicked a point', connect:'Connected', pause:'You paused', resume:'You resumed', type:'You typed', open:'You opened', 'restart-browser':'You restarted Chrome' };
+function describe(e) {
+  const label = NAMES[e.tool] || e.tool;
+  const a = e.args || {};
+  const detail = a.url || a.element || a.key || a.text || a.client || '';
+  return `<span class="tool">${esc(label)}</span>${detail ? ' · ' + esc(detail) : ''}${e.result ? ' · <b>' + esc(e.result) + '</b>' : ''}`;
+}
+
+async function refresh() {
+  try {
+    const s = await api('status');
+    state = s;
+    $('conn').className = 'pill ok'; $('conn').lastElementChild.textContent = 'Online';
+    $('pills').innerHTML = pill('Chrome', s.chrome) + pill('Claude tools', s.playwright) + (s.devtools === null ? '' : pill('DevTools', s.devtools)) + pill(s.paused ? 'Paused' : 'Claude allowed', !s.paused);
+    document.body.classList.toggle('paused', s.paused);
+    $('pauseBtn').textContent = s.paused ? 'Resume Claude' : 'Pause Claude';
+    $('tabs').innerHTML = s.tabs.length ? s.tabs.map((t) => `<li>${esc(t.title || '(untitled)')}<br><span class="t">${esc(t.url)}</span></li>`).join('') : '<li class="muted">No tabs open.</li>';
+  } catch (e) {
+    $('conn').className = 'pill bad'; $('conn').lastElementChild.textContent = 'Offline';
+    $('pills').innerHTML = '<span class="muted">Server not reachable: ' + esc(e.message) + '</span>';
+  }
+  try {
+    const a = await api('activity');
+    $('activity').innerHTML = a.length ? a.slice(0, 60).map((e) => `<li><span class="t">${ago(e.ts)} ago${e.server && e.server !== 'playwright' && e.server !== 'owner' ? ' · ' + esc(e.server) : ''}</span><br>${describe(e)}</li>`).join('') : '<li class="muted">No activity yet.</li>';
+  } catch {}
+}
+async function refreshFiles() {
+  try {
+    const f = await api('files');
+    $('files').innerHTML = f.length ? f.slice(0, 50).map((x) => `<li><a href="api/files/${x.dir}/${encodeURIComponent(x.name)}">${esc(x.name)}</a> <span class="t">· ${size(x.size)} · ${ago(x.mtime)} ago</span></li>`).join('') : '<li class="muted">No files yet.</li>';
+  } catch {}
+}
+
+$('pauseBtn').onclick = async () => { try { await post(state.paused ? 'resume' : 'pause'); toast(state.paused ? 'Claude can use the browser again' : 'Claude is paused'); refresh(); } catch (e) { toast('Failed: ' + e.message); } };
+$('showBtn').onclick = () => { const i = $('typeText'); const hidden = i.type === 'password'; i.type = hidden ? 'text' : 'password'; $('showBtn').textContent = hidden ? 'Hide' : 'Show'; };
+async function sendText(enter) {
+  const text = $('typeText').value; if (!text) return toast('Type something first');
+  try { await post('type', { text }); if (enter) await post('key', { key: 'Enter' }); $('typeText').value = ''; toast(enter ? 'Sent and pressed Enter' : 'Sent'); }
+  catch (e) { toast('Failed: ' + e.message); }
+}
+$('sendBtn').onclick = () => sendText(false);
+$('sendEnterBtn').onclick = () => sendText(true);
+document.querySelectorAll('[data-key]').forEach((b) => b.onclick = async () => { try { await post('key', { key: b.dataset.key }); } catch (e) { toast('Failed: ' + e.message); } });
+$('openForm').onsubmit = async (ev) => { ev.preventDefault(); const url = $('url').value.trim(); if (!url) return; try { await post('open', { url }); toast('Opening ' + url); setTimeout(refresh, 1500); } catch (e) { toast('Failed: ' + e.message); } };
+$('shotBtn').onclick = async () => { const img = $('shot'); img.src = 'api/screenshot?t=' + Date.now(); img.style.display = 'block'; img.onerror = () => toast('No screenshot: is a tab open?'); };
+$('restartBtn').onclick = async () => { if (!confirm('Restart Chrome? Open tabs close; your logins stay.')) return; try { await post('restart-browser'); toast('Restarting Chrome…'); setTimeout(refresh, 6000); } catch (e) { toast('Failed: ' + e.message); } };
+
+refresh(); refreshFiles();
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+setInterval(() => { if (!document.hidden) refreshFiles(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); refreshFiles(); } });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

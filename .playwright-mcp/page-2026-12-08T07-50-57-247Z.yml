@@ -1,0 +1,5 @@
+- generic [active] [ref=f4e1]:
+  - heading "Hello from the test page" [level=1] [ref=f4e2]
+  - paragraph [ref=f4e3]: "Instagram-style caption: new UDF sneaker drop."
+  - link "Next page" [ref=f4e4] [cursor=pointer]:
+    - /url: /two.html
