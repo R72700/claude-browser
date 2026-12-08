@@ -95,7 +95,8 @@ if [ -n "${HUB_TOKEN:-}" ]; then
   call /mcp "$P" 33 hub_phone_tabs '{}' | grep -q 'Phone recipe tab'; check "Claude sees phone tabs" "$?" "0"
   call /mcp "$P" 34 hub_send_to_phone '{"url":"https://example.org/from-claude","note":"read this"}' >/dev/null
   curl -s "${HB[@]}" "$BASE/hub/inbox?to=phone" | grep -q 'from-claude'; check "Claude sends a page to the phone" "$?" "0"
-  call /mcp "$P" 35 hub_search '{"query":"127.0.0.1:8765"}' | grep -q 'claude-cloud'; check "Claude's own visits join shared history" "$?" "0"
+  HOSTQ=$(echo "$TEST_URL" | sed -E 's#^[a-z]+://##; s#/.*##')
+  call /mcp "$P" 35 hub_search "{\"query\":\"$HOSTQ\"}" | grep -q 'claude-cloud'; check "Claude's own visits join shared history" "$?" "0"
   call /mcp "$P" 36 hub_search '{"query":"bm","in":"bookmarks"}' | grep -q 'Phone bookmark'; check "Claude searches phone bookmarks" "$?" "0"
   ch=$(curl -s "${HB[@]}" "$BASE/hub/changes?since=2000-01-01T00:00:00Z")
   echo "$ch" | grep -q '"settings"'; check "phone pulls all changes incl. settings" "$?" "0"
