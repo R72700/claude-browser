@@ -16,6 +16,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHub } from './hub.mjs';
+import { createResearch } from './research.mjs';
 
 const env = process.env;
 const PORT = Number(env.GATE_PORT || 8080);
@@ -43,6 +44,8 @@ if (HUB_TOKEN && (HUB_TOKEN.length < 32 || HUB_TOKEN === TOKEN)) {
   process.exit(1);
 }
 const hub = createHub(DATA);
+const research = createResearch();
+const EXTRA_TOOLS = () => [...research.tools, ...hub.tools];
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { hub.flush(); process.exit(0); });
 for (const d of [LOG_DIR, path.dirname(PAUSE_FILE), ...Object.values(FILE_DIRS)]) fs.mkdirSync(d, { recursive: true });
 
@@ -143,11 +146,16 @@ async function proxyMcp(req, res, upstream, server, ip) {
         if (isPaused()) { record({ server, tool, ip, result: 'blocked: paused' }); return rpcError(res, m.id, 'The owner has paused Claude Browser. Ask them to press Resume in the Claude Browser app.'); }
         if (DENY.has(tool)) { record({ server, tool, ip, result: 'blocked: denied tool' }); return rpcError(res, m.id, `The tool ${tool} is switched off on this server.`); }
         record({ server, tool, ip, args: summarize(tool, m.params?.arguments) });
+        if (server === 'playwright' && research.names.has(tool)) {
+          try { return send(res, 200, { jsonrpc: '2.0', id: m.id, result: await research.callTool(tool, m.params?.arguments || {}) }); }
+          catch (e) { return send(res, 200, { jsonrpc: '2.0', id: m.id, result: { isError: true, content: [{ type: 'text', text: e.message }] } }); }
+        }
         if (server === 'playwright' && hub.names.has(tool)) {
           try { return send(res, 200, { jsonrpc: '2.0', id: m.id, result: hub.callTool(tool, m.params?.arguments || {}) }); }
           catch (e) { return send(res, 200, { jsonrpc: '2.0', id: m.id, result: { isError: true, content: [{ type: 'text', text: e.message }] } }); }
         }
         if (tool === 'browser_navigate') hub.ops.logClaudeVisit(m.params?.arguments?.url);
+        if (tool === 'web_read_many') for (const u of m.params?.arguments?.urls || []) hub.ops.logClaudeVisit(u);
       } else if (m && m.method === 'initialize') {
         record({ server, tool: 'connect', ip, args: { client: m.params?.clientInfo?.name || '?' } });
       }
@@ -165,7 +173,7 @@ async function proxyMcp(req, res, upstream, server, ip) {
       upRes.on('data', (c) => chunks.push(c));
       upRes.on('end', () => {
         let text = Buffer.concat(chunks).toString('utf8');
-        const add = (j) => { if (j?.result?.tools) j.result.tools.push(...hub.tools); return j; };
+        const add = (j) => { if (j?.result?.tools) j.result.tools.push(...EXTRA_TOOLS()); return j; };
         try {
           if ((upRes.headers['content-type'] || '').includes('text/event-stream')) {
             text = text.replace(/^data: (.*)$/m, (_, d) => 'data: ' + JSON.stringify(add(JSON.parse(d))));
@@ -227,10 +235,13 @@ async function admin(req, res, sub, ip) {
   const json = async () => { try { return JSON.parse((await readBody(req)).toString() || '{}'); } catch { return {}; } };
   try {
     if (sub === '/status' && req.method === 'GET') {
-      let chrome = false, tabs = [], version = null;
-      try { version = (await cdpJson('/json/version')).Browser; tabs = (await pages()).map((t) => ({ title: t.title, url: t.url })); chrome = true; } catch {}
+      let chrome = false, tabs = [], version = null, extensions = [];
+      try {
+        version = (await cdpJson('/json/version')).Browser; tabs = (await pages()).map((t) => ({ title: t.title, url: t.url })); chrome = true;
+        extensions = [...new Set((await cdpJson('/json/list')).map((t) => (t.url.match(/^chrome-extension:\/\/([a-p]{32})/) || [])[1]).filter(Boolean))];
+      } catch {}
       const ping = (u) => new Promise((ok) => { const r = http.get({ ...u, path: '/', timeout: 2000 }, (x) => { x.resume(); ok(true); }); r.on('error', () => ok(false)); r.on('timeout', () => { r.destroy(); ok(false); }); });
-      return send(res, 200, { paused: isPaused(), chrome, version, tabs, playwright: await ping(PW), devtools: DEVTOOLS_ON ? await ping(DT) : null, denied: [...DENY], uptimeSec: Math.round((Date.now() - STARTED) / 1000) });
+      return send(res, 200, { paused: isPaused(), chrome, version, tabs, extensions, playwright: await ping(PW), devtools: DEVTOOLS_ON ? await ping(DT) : null, denied: [...DENY], uptimeSec: Math.round((Date.now() - STARTED) / 1000) });
     }
     if (sub === '/activity' && req.method === 'GET') return send(res, 200, recent.slice(-100).reverse());
     if (sub === '/pause' && req.method === 'POST') { fs.writeFileSync(PAUSE_FILE, new Date().toISOString()); record({ server: 'owner', tool: 'pause', ip }); return send(res, 200, { paused: true }); }

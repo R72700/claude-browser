@@ -31,6 +31,10 @@ RUN if [ "$(dpkg --print-architecture)" = "amd64" ]; then \
 
 COPY gate/ /app/gate/
 COPY docker/start-chrome.sh docker/start-playwright.sh docker/start-devtools.sh /app/docker/
+# Browser policy: ad and tracker blocker (uBlock Origin Lite) installed automatically,
+# videos may autoplay, no sign-in or promo pop-ups. Works for Chrome and Chromium.
+COPY docker/chrome-policy.json /etc/opt/chrome/policies/managed/claude-browser.json
+COPY docker/chrome-policy.json /etc/chromium/policies/managed/claude-browser.json
 COPY docker/supervisord.conf /etc/supervisor/conf.d/claude-browser.conf
 
 # Unprivileged user; the browser profile (your logins), files and logs live on the /data volume

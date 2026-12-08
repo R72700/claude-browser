@@ -25,7 +25,7 @@ jobs:
       - name: End-to-end test (speaks MCP like Claude)
         run: |
           set -o pipefail
-          BASE=http://localhost:8080 TEST_URL=http://testsite:8765/ bash test/e2e.sh 2>&1 | tee e2e.log
+          CHECK_ADBLOCK=1 BASE=http://localhost:8080 TEST_URL=http://testsite:8765/ bash test/e2e.sh 2>&1 | tee e2e.log
       - name: Report failures as annotations
         if: failure()
         run: |

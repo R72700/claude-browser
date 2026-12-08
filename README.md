@@ -38,6 +38,40 @@ browser Claude uses, and the web app. Claude gets six `hub_*` tools on the same 
 read what you sent from your phone, see your phone's tabs, search your history and bookmarks, and send
 pages back to your phone. Set `HUB_TOKEN` in `.env` to switch it on. API: `docs/HUB-API.md`.
 
+## v3: a full research browser for AI
+
+Everything Playwright MCP can do (about 25 tools: open, click, type, fill forms, tabs, screenshots,
+PDFs, uploads, click-by-position), plus:
+
+| Tool | What it gives the AI |
+| --- | --- |
+| `web_read_many` | Opens up to 10 pages at once in background tabs of the logged-in browser and returns clean text, title, author and date for each. Pop-ups are cleared first; busy sites (Instagram, X, LinkedIn, Reddit) are paced automatically. |
+| `page_media` | Every video, audio file, caption track, media request and large image on a page, with links |
+| `page_transcript` | A YouTube video's captions as timestamped text |
+| `page_clean` | Removes cookie banners, consent walls, sign-up pop-ups and scroll locks |
+| `hub_*` (6 tools) | Shared bookmarks, history, tabs and inbox with your other devices |
+| Chrome DevTools tools (optional) | Network traffic, console, performance, device emulation |
+
+The browser itself: real Google Chrome (Chromium on ARM) with video codecs and autoplay on, the
+uBlock Origin Lite ad and tracker blocker installed automatically, and one saved profile, so any site
+you log in to once (Instagram, GitHub, YouTube...) stays logged in for the AI.
+
+Not included on purpose: hiding automation from sites or solving CAPTCHAs. Log in yourself and keep a
+human pace; sites' own rules still apply.
+
+## Use it from any AI app
+
+It is a standard MCP server over HTTPS (`https://YOUR-ADDRESS/mcp`, header `Authorization: Bearer <MCP_TOKEN>`):
+
+| App | How |
+| --- | --- |
+| Claude (web, desktop, phone) | Settings → Connectors → Add custom connector |
+| Claude Code | `claude mcp add --transport http browser https://YOUR-ADDRESS/mcp --header "Authorization: Bearer <MCP_TOKEN>"` |
+| Cursor, VS Code, Windsurf, Gemini CLI, other MCP apps | Add an HTTP MCP server with that URL and header in the app's MCP settings |
+| ChatGPT | Connectors in developer mode, where your plan offers it |
+
+You can watch and take over at any time in the live view and phone app.
+
 ## What's in this folder
 
 | Path | What it is |
@@ -45,13 +79,15 @@ pages back to your phone. Set `HUB_TOKEN` in `.env` to switch it on. API: `docs/
 | `Dockerfile` | The browser container: virtual screen, Chrome/Chromium, both MCP servers, noVNC, gate |
 | `docker/supervisord.conf` | Starts and restarts the eight processes inside the container |
 | `docker/start-*.sh` | Start scripts for Chrome, Playwright MCP and the optional DevTools MCP |
+| `gate/research.mjs` | Research tools: parallel reading, media, transcripts, pop-up cleaning |
+| `docker/chrome-policy.json` | Chrome policy: auto-installed ad blocker, autoplay, no promo pop-ups |
 | `gate/hub.mjs` | The shared hub: sync API for devices and the `hub_*` tools for Claude |
 | `docs/` | Android app build brief and hub API |
 | `gate/gate.mjs` | Token check, activity log, Pause switch, tool block-list and owner controls (neither MCP server has a login) |
 | `Caddyfile` | HTTPS on port 443; `/mcp` and `/devtools` to the gate; app, viewer and `/api/` behind your password |
 | `docker-compose.yml` | Runs the browser container and Caddy together |
 | `app/` | The installable phone app (a web app: Chrome's "Add to Home screen" makes it an app icon) |
-| `test/e2e.sh`, `test/site/` | 45-check end-to-end test that talks to the server the way Claude does |
+| `test/e2e.sh`, `test/site/` | 55-check end-to-end test that talks to the server the way Claude does |
 | `test/dev-proxy.mjs` | Runs the phone app locally against the gate, for testing without a domain |
 | `.env.example` | Four required settings, plus optional ones |
 

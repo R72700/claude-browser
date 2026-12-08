@@ -1,0 +1,11 @@
+{
+  "ExtensionInstallForcelist": ["ddkjiahejlhfcafbddmgiahcphecmpfh"],
+  "AutoplayAllowed": true,
+  "PromotionalTabsEnabled": false,
+  "BrowserSignin": 0,
+  "DefaultBrowserSettingEnabled": false,
+  "MetricsReportingEnabled": false,
+  "BackgroundModeEnabled": false,
+  "PrivacySandboxPromptEnabled": false,
+  "TranslateEnabled": false
+}

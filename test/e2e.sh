@@ -78,6 +78,27 @@ if [ "$DEVTOOLS" = 1 ]; then
   echo "$pg" | grep -q 'page2.html'; check "devtools sees the shared tab" "$?" "0"
 fi
 
+echo "== Research tools"
+tl=$(curl -s "${H[@]}" "${A[@]}" -H "mcp-session-id: $P" -d '{"jsonrpc":"2.0","id":40,"method":"tools/list"}' "$BASE/mcp")
+echo "$tl" | grep -q 'web_read_many'; check "research tools listed" "$?" "0"
+B=${TEST_URL%/}
+rm_out=$(call /mcp "$P" 41 web_read_many "{\"urls\":[\"$B/article.html\",\"$B/page2.html\",\"$B/index.html\"]}")
+echo "$rm_out" | grep -q 'Rubber outsoles grip'; check "reads page 1 of 3 in parallel" "$?" "0"
+echo "$rm_out" | grep -q 'Second page reached'; check "reads page 2 of 3" "$?" "0"
+echo "$rm_out" | grep -q 'Gate Test Page'; check "reads page 3 of 3" "$?" "0"
+echo "$rm_out" | grep -q '2026-12-01'; check "finds publish date" "$?" "0"
+md=$(call /mcp "$P" 42 page_media "{\"url\":\"$B/media.html\"}")
+echo "$md" | grep -q 'clip.mp4'; check "finds the page's video" "$?" "0"
+echo "$md" | grep -q 'clip.vtt'; check "finds its caption track" "$?" "0"
+echo "$md" | grep -q 'big.png'; check "finds large images" "$?" "0"
+call /mcp "$P" 43 browser_navigate "{\"url\":\"$B/article.html\"}" >/dev/null
+call /mcp "$P" 44 page_clean '{}' | grep -qE 'removed[^0-9]{1,6}[1-9]'; check "removes the cookie banner" "$?" "0"
+call /mcp "$P" 45 page_transcript '{"url":"https://example.org/x"}' | grep -q 'YouTube'; check "transcript tool rejects non-YouTube links" "$?" "0"
+if [ "${CHECK_ADBLOCK:-0}" = 1 ]; then
+  ok=1; for i in $(seq 1 12); do adm "$BASE/admin/status" | grep -q ddkjiahejlhfcafbddmgiahcphecmpfh && { ok=0; break; }; sleep 5; done
+  check "ad blocker (uBlock Origin Lite) installed" "$ok" "0"
+fi
+
 if [ -n "${HUB_TOKEN:-}" ]; then
   echo "== Shared hub (phone app <-> cloud <-> Claude)"
   HB=(-H "Authorization: Bearer $HUB_TOKEN" -H "Content-Type: application/json" -H "X-Device: test-phone")
