@@ -1,15 +1,10 @@
 {
   "name": "Claude Browser",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
-  "features": {
-    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
-    "ghcr.io/devcontainers/features/github-cli:1": {}
-  },
-  "hostRequirements": { "cpus": 2, "memory": "8gb" },
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
   "postStartCommand": "bash .devcontainer/start.sh",
   "forwardPorts": [8080, 8081],
   "portsAttributes": {
     "8080": { "label": "Claude connector (public, token-protected)", "onAutoForward": "silent" },
-    "8081": { "label": "Your app + live view (private, GitHub login)", "onAutoForward": "openBrowser" }
+    "8081": { "label": "Your app + live view (private, GitHub login)", "onAutoForward": "notify" }
   }
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs every time the codespace starts: creates secret keys once, starts the browser,
 # makes the connector port public (it is protected by the token) and writes CONNECT.md.
-set -euo pipefail
+set -uo pipefail
+exec > >(tee -a /tmp/claude-browser-start.log) 2>&1
 cd "$(dirname "$0")/.."
 if [ ! -f .env ]; then
   {
@@ -13,7 +14,7 @@ if [ ! -f .env ]; then
 fi
 set -a; . ./.env; set +a
 for i in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 2; done
-docker compose -f docker-compose.codespaces.yml up -d --build
+docker compose -f docker-compose.codespaces.yml up -d --build || { echo "BUILD FAILED: send a screenshot of the lines above"; exit 1; }
 if [ -n "${CODESPACE_NAME:-}" ]; then
   gh codespace ports visibility 8080:public -c "$CODESPACE_NAME" >/dev/null 2>&1 || echo "Could not make port 8080 public: do it in the Ports tab."
   BASE="https://${CODESPACE_NAME}-8080.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}"
